@@ -44,6 +44,18 @@ struct WorkerStartArg {
     WorkerTaskType taskType;
 };
 
+template <size_t N>
+void CopyWideStr(wchar_t (&dst)[N], const wchar_t* src) {
+    if (!src || N == 0) {
+        return;
+    }
+    size_t i = 0;
+    for (; i + 1 < N && src[i] != L'\0'; ++i) {
+        dst[i] = src[i];
+    }
+    dst[i] = L'\0';
+}
+
 Gdiplus::Color ToGdip(COLORREF c, BYTE alpha = 255) {
     return Gdiplus::Color(alpha, GetRValue(c), GetGValue(c), GetBValue(c));
 }
@@ -92,19 +104,19 @@ void DrawShieldGlyph(Gdiplus::Graphics& g, float x, float y, float size, Gdiplus
         {x + size * 0.20f, y + size * 0.60f},
         {x + size * 0.16f, y + size * 0.24f},
     };
-    Gdiplus::Pen pen(color, std::max(1.5f, size * 0.09f));
+    Gdiplus::Pen pen(color, (std::max)(1.5f, size * 0.09f));
     pen.SetLineJoin(Gdiplus::LineJoinRound);
     g.DrawPolygon(&pen, pts, 6);
 
     // Subtle slash or check inside shield
-    Gdiplus::Pen innerPen(color, std::max(1.4f, size * 0.085f));
+    Gdiplus::Pen innerPen(color, (std::max)(1.4f, size * 0.085f));
     innerPen.SetStartCap(Gdiplus::LineCapRound);
     innerPen.SetEndCap(Gdiplus::LineCapRound);
     g.DrawLine(&innerPen, x + size * 0.36f, y + size * 0.50f, x + size * 0.64f, y + size * 0.50f);
 }
 
 void DrawClipboardGlyph(Gdiplus::Graphics& g, float x, float y, float size, Gdiplus::Color color) {
-    Gdiplus::Pen pen(color, std::max(1.5f, size * 0.085f));
+    Gdiplus::Pen pen(color, (std::max)(1.5f, size * 0.085f));
     pen.SetLineJoin(Gdiplus::LineJoinRound);
     pen.SetStartCap(Gdiplus::LineCapRound);
     pen.SetEndCap(Gdiplus::LineCapRound);
@@ -150,7 +162,7 @@ int CALLBACK EnumFontCheckProc(
 bool FontExists(HDC hdc, const wchar_t* faceName) {
     LOGFONTW lf{};
     lf.lfCharSet = DEFAULT_CHARSET;
-    wcsncpy(lf.lfFaceName, faceName, LF_FACESIZE - 1);
+    CopyWideStr(lf.lfFaceName, faceName);
     bool found = false;
     EnumFontFamiliesExW(hdc, &lf, EnumFontCheckProc, reinterpret_cast<LPARAM>(&found), 0);
     return found;
@@ -226,7 +238,7 @@ void DrawStatusPill(
     SIZE sz{};
     GetTextExtentPoint32W(hdc, text.c_str(), static_cast<int>(text.size()), &sz);
 
-    const int gap = std::max(5, dotSize);
+    const int gap = (std::max)(5, dotSize);
     const int pillW = scalePadX * 2 + dotSize + gap + sz.cx;
     RECT pillRc{rightX - pillW, topY, rightX, topY + height};
 
@@ -312,8 +324,8 @@ bool MainWindow::Create() {
     const int winH = rc.bottom - rc.top;
     const int screenW = GetSystemMetrics(SM_CXSCREEN);
     const int screenH = GetSystemMetrics(SM_CYSCREEN);
-    const int posX = std::max(0, (screenW - winW) / 2);
-    const int posY = std::max(0, (screenH - winH) / 2);
+    const int posX = (std::max)(0, (screenW - winW) / 2);
+    const int posY = (std::max)(0, (screenH - winH) / 2);
 
     const auto& str = GetStrings(lang_);
     hwnd_ = CreateWindowExW(
@@ -474,8 +486,8 @@ void MainWindow::OnCreate() {
     SetWindowPos(
         hwnd_,
         nullptr,
-        std::max(0, (screenW - winW) / 2),
-        std::max(0, (screenH - winH) / 2),
+        (std::max)(0, (screenW - winW) / 2),
+        (std::max)(0, (screenH - winH) / 2),
         winW,
         winH,
         SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1365,12 +1377,12 @@ void MainWindow::ShowTrayIcon(bool showBalloon) {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_APP_TRAY;
     nid.hIcon = appIconSmall_ ? appIconSmall_ : LoadIconW(nullptr, IDI_APPLICATION);
-    wcsncpy(nid.szTip, str.trayTip, (sizeof(nid.szTip) / sizeof(nid.szTip[0])) - 1);
+    CopyWideStr(nid.szTip, str.trayTip);
 
     if (showBalloon) {
         nid.uFlags |= NIF_INFO;
-        wcsncpy(nid.szInfoTitle, str.trayBalloonTitle, (sizeof(nid.szInfoTitle) / sizeof(nid.szInfoTitle[0])) - 1);
-        wcsncpy(nid.szInfo, str.trayBalloonBody, (sizeof(nid.szInfo) / sizeof(nid.szInfo[0])) - 1);
+        CopyWideStr(nid.szInfoTitle, str.trayBalloonTitle);
+        CopyWideStr(nid.szInfo, str.trayBalloonBody);
         nid.dwInfoFlags = NIIF_INFO;
     }
 

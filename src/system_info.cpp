@@ -90,54 +90,6 @@ bool RelaunchAsAdmin(HWND hwnd) {
     return reinterpret_cast<INT_PTR>(res) > 32;
 }
 
-bool RunSystemExecutableSilent(
-    const std::wstring& exeName,
-    const std::wstring& args,
-    DWORD timeoutMs,
-    DWORD& outExitCode) {
-    outExitCode = static_cast<DWORD>(-1);
-    const std::wstring exePath = GetSystemDirPath() + L"\\" + exeName;
-    if (GetFileAttributesW(exePath.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        return false;
-    }
-
-    std::wstring cmdLine = L"\"" + exePath + L"\" " + args;
-    std::vector<wchar_t> mutableCmd(cmdLine.begin(), cmdLine.end());
-    mutableCmd.push_back(L'\0');
-
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-
-    PROCESS_INFORMATION pi{};
-    BOOL ok = CreateProcessW(
-        exePath.c_str(),
-        mutableCmd.data(),
-        nullptr,
-        nullptr,
-        FALSE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        nullptr,
-        &si,
-        &pi);
-    if (!ok) {
-        return false;
-    }
-
-    DWORD waitRes = WaitForSingleObject(pi.hProcess, timeoutMs);
-    if (waitRes == WAIT_OBJECT_0) {
-        GetExitCodeProcess(pi.hProcess, &outExitCode);
-    } else {
-        TerminateProcess(pi.hProcess, 1);
-    }
-
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    return waitRes == WAIT_OBJECT_0;
-}
-
 bool CopyTextToClipboard(HWND hwnd, const std::wstring& text) {
     if (!OpenClipboard(hwnd)) {
         return false;

@@ -13,13 +13,15 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Werror \
             -Isrc -Ires
 
 LDFLAGS  := -mwindows -municode -static -static-libgcc -static-libstdc++ -s
-LIBS     := -lgdiplus -lgdi32 -luser32 -ladvapi32 -lshell32 -lcomctl32 -lole32 -lkernel32
+LIBS     := -lgdiplus -lgdi32 -luser32 -ladvapi32 -lshell32 -lcomctl32 -loleaut32 -luuid -lole32 -lkernel32
 
 SRCS := \
     src/main.cpp \
     src/main_window.cpp \
     src/core_logic.cpp \
     src/system_info.cpp \
+    src/update_policy.cpp \
+    src/update_tasks.cpp \
     src/windows_update.cpp \
     src/rdpclip.cpp
 
@@ -33,8 +35,10 @@ all: $(TARGET)
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-$(BUILD_DIR)/%.o: src/%.cpp | $(BUILD_DIR)
-	$(MINGW_CXX) $(CXXFLAGS) -c $< -o $@
+-include $(OBJS:.o=.d)
+
+$(BUILD_DIR)/%.o: src/%.cpp Makefile | $(BUILD_DIR)
+	$(MINGW_CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(RES_OBJ): res/app.rc res/app.manifest res/resource.h assets/app.ico | $(BUILD_DIR)
 	$(WINDRES) -Ires res/app.rc -O coff -o $@

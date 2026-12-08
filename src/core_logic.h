@@ -37,8 +37,16 @@ struct ServiceSnapshot {
 struct UpdatePolicySnapshot {
     bool noAutoUpdate = false;
     bool disableUpdateAccess = false;
-    bool noInternetLocations = false;
-    bool noAutoReboot = false;
+    bool blankUpdateSource = false;
+    bool readable = false;
+    unsigned applied = 0;
+    unsigned total = 0;
+};
+
+struct UpdateTasksSnapshot {
+    unsigned installed = 0;
+    unsigned disabled = 0;
+    bool readable = false;
 };
 
 enum class UpdateOverallState {
@@ -53,6 +61,8 @@ struct WindowsUpdateStatus {
     ServiceSnapshot usoSvc{L"UsoSvc"};
     ServiceSnapshot waasMedicSvc{L"WaaSMedicSvc"};
     UpdatePolicySnapshot policy;
+    UpdateTasksSnapshot tasks;
+    bool blockRequested = false;
     UpdateOverallState overall = UpdateOverallState::Unknown;
 };
 

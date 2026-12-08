@@ -61,7 +61,7 @@ inline const UiStrings& GetStrings(Lang lang) {
         L"관리자 실행",
 
         L"Windows 업데이트 제어",
-        L"wuauserv · UsoSvc 서비스, 자동업데이트 정책 및 예약 작업을 일괄 제어합니다.",
+        L"자동 업데이트, 수동 업데이트 확인 및 업데이트 예약 작업을 차단합니다.",
         L"꺼짐 (차단됨)",
         L"일부 차단됨",
         L"켜짐 (활성)",
@@ -103,7 +103,7 @@ inline const UiStrings& GetStrings(Lang lang) {
         L"Elevate",
 
         L"Windows Update Control",
-        L"Controls wuauserv & UsoSvc services, auto-update Group Policies, and scheduled tasks.",
+        L"Blocks automatic updates, manual update checks and scheduled update tasks.",
         L"Disabled (OFF)",
         L"Partially Blocked",
         L"Enabled (ON)",

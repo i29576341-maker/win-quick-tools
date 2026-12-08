@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(WinQuickTools VERSION 1.0.0 LANGUAGES CXX)
+project(WinQuickTools VERSION 1.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,6 +10,8 @@ if(WIN32)
         src/main_window.cpp
         src/core_logic.cpp
         src/system_info.cpp
+        src/update_policy.cpp
+        src/update_tasks.cpp
         src/windows_update.cpp
         src/rdpclip.cpp
         res/app.rc
@@ -43,6 +45,8 @@ if(WIN32)
         advapi32
         shell32
         comctl32
+        oleaut32
+        uuid
         ole32
         kernel32
     )
@@ -55,3 +59,14 @@ add_executable(core_logic_test
 )
 target_include_directories(core_logic_test PRIVATE src)
 add_test(NAME core_logic_test COMMAND core_logic_test)
+
+if(WIN32)
+    add_executable(update_policy_test tests/update_policy_test.cpp src/update_policy.cpp)
+    target_include_directories(update_policy_test PRIVATE src)
+    target_compile_definitions(update_policy_test PRIVATE _WIN32_WINNT=0x0601)
+    target_link_libraries(update_policy_test PRIVATE advapi32)
+    if(MSVC)
+        target_compile_options(update_policy_test PRIVATE /utf-8)
+    endif()
+    add_test(NAME update_policy_test COMMAND update_policy_test)
+endif()

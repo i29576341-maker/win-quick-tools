@@ -6,28 +6,28 @@
 namespace wqt {
 
 UpdateOverallState EvaluateUpdateStatus(const WindowsUpdateStatus& status) {
+    auto stoppedAndDisabled = [](const ServiceSnapshot& svc) {
+        return svc.accessible && svc.startMode == ServiceStartMode::Disabled &&
+               svc.runState == ServiceRunState::Stopped;
+    };
+    auto optionalBlocked = [&](const ServiceSnapshot& svc) {
+        return stoppedAndDisabled(svc) || (svc.accessible && svc.startMode == ServiceStartMode::NotFound);
+    };
     const auto& wu = status.wuauserv;
-    const bool wuPresent = wu.accessible &&
-                           wu.startMode != ServiceStartMode::Unknown &&
-                           wu.startMode != ServiceStartMode::NotFound;
-    const bool wuDisabled = wu.startMode == ServiceStartMode::Disabled;
-    const bool wuStopped = wu.runState == ServiceRunState::Stopped;
-    const bool policyBlocks = status.policy.noAutoUpdate;
-
-    if (!wuPresent && !policyBlocks) {
-        return UpdateOverallState::Unknown;
-    }
-
-    // Fully disabled: wuauserv disabled + stopped + NoAutoUpdate policy enabled
-    if (wuDisabled && wuStopped && policyBlocks) {
+    const auto& policy = status.policy;
+    if (stoppedAndDisabled(wu) && optionalBlocked(status.usoSvc) && optionalBlocked(status.waasMedicSvc) &&
+        policy.readable && policy.total > 0 && policy.applied == policy.total &&
+        status.tasks.readable && status.tasks.disabled == status.tasks.installed) {
         return UpdateOverallState::Disabled;
     }
-
-    // Partially blocked: either wuauserv is disabled or policy blocks auto updates
-    if (wuDisabled || policyBlocks) {
+    if (status.blockRequested || policy.noAutoUpdate || policy.disableUpdateAccess ||
+        policy.blankUpdateSource || wu.startMode == ServiceStartMode::Disabled) {
         return UpdateOverallState::Partial;
     }
-
+    if (!wu.accessible || wu.startMode == ServiceStartMode::Unknown ||
+        wu.startMode == ServiceStartMode::NotFound || !policy.readable) {
+        return UpdateOverallState::Unknown;
+    }
     return UpdateOverallState::Enabled;
 }
 
@@ -96,14 +96,11 @@ std::wstring FormatServiceState(const ServiceSnapshot& svc, Lang lang) {
 std::wstring FormatUpdateDetailLine(const WindowsUpdateStatus& status, Lang lang) {
     std::wostringstream oss;
     oss << L"wuauserv: " << FormatServiceState(status.wuauserv, lang);
-    if (status.usoSvc.startMode != ServiceStartMode::NotFound) {
-        oss << L"  ·  UsoSvc: " << FormatServiceState(status.usoSvc, lang);
-    }
-    if (lang == Lang::Ko) {
-        oss << L"  ·  자동업데이트 정책: " << (status.policy.noAutoUpdate ? L"차단" : L"기본");
-    } else {
-        oss << L"  ·  Policy: " << (status.policy.noAutoUpdate ? L"Blocked" : L"Default");
-    }
+    oss << (lang == Lang::Ko ? L"  ·  차단 정책 " : L"  ·  Policies ")
+        << status.policy.applied << L"/" << status.policy.total;
+    oss << (lang == Lang::Ko ? L"  ·  꺼진 작업 " : L"  ·  Tasks off ");
+    if (status.tasks.readable) oss << status.tasks.disabled << L"/" << status.tasks.installed;
+    else oss << L"?";
     return oss.str();
 }
 

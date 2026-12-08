@@ -17,80 +17,52 @@ void Expect(bool cond, const char* msg) {
 }
 
 void TestEvaluateUpdateStatus() {
-    // 1. Fully disabled
-    {
-        WindowsUpdateStatus st;
-        st.wuauserv.accessible = true;
-        st.wuauserv.startMode = ServiceStartMode::Disabled;
-        st.wuauserv.runState = ServiceRunState::Stopped;
-        st.policy.noAutoUpdate = true;
-        Expect(EvaluateUpdateStatus(st) == UpdateOverallState::Disabled,
-               "Disabled wuauserv + stopped + policy should be Disabled");
-    }
+    WindowsUpdateStatus active;
+    active.wuauserv = {L"wuauserv", ServiceStartMode::Demand, ServiceRunState::Running, true};
+    active.policy.readable = true;
+    active.policy.total = 16;
+    active.tasks = {6, 2, true};  // Some tasks ship disabled.
+    Expect(EvaluateUpdateStatus(active) == UpdateOverallState::Enabled, "Normal system is Enabled");
+    active.policy.readable = false;
+    Expect(EvaluateUpdateStatus(active) == UpdateOverallState::Unknown, "Unreadable policies are Unknown");
+    Expect(EvaluateUpdateStatus({}) == UpdateOverallState::Unknown, "Unavailable system is Unknown");
 
-    // 2. Policy blocked only (wuauserv still Manual)
-    {
-        WindowsUpdateStatus st;
-        st.wuauserv.accessible = true;
-        st.wuauserv.startMode = ServiceStartMode::Demand;
-        st.wuauserv.runState = ServiceRunState::Stopped;
-        st.policy.noAutoUpdate = true;
-        Expect(EvaluateUpdateStatus(st) == UpdateOverallState::Partial,
-               "Policy only without disabled service should be Partial");
-    }
+    WindowsUpdateStatus blocked;
+    blocked.wuauserv = {L"wuauserv", ServiceStartMode::Disabled, ServiceRunState::Stopped, true};
+    blocked.usoSvc = {L"UsoSvc", ServiceStartMode::Auto, ServiceRunState::Running, true};
+    blocked.waasMedicSvc = {L"WaaSMedicSvc", ServiceStartMode::NotFound, ServiceRunState::NotFound, true};
+    blocked.policy.noAutoUpdate = true;
+    Expect(EvaluateUpdateStatus(blocked) == UpdateOverallState::Partial,
+           "Old block with active orchestrator and manual scan available must be Partial");
 
-    // 3. Service disabled only (policy not set)
-    {
-        WindowsUpdateStatus st;
-        st.wuauserv.accessible = true;
-        st.wuauserv.startMode = ServiceStartMode::Disabled;
-        st.wuauserv.runState = ServiceRunState::Stopped;
-        st.policy.noAutoUpdate = false;
-        Expect(EvaluateUpdateStatus(st) == UpdateOverallState::Partial,
-               "Disabled service without policy should be Partial");
-    }
+    blocked.policy.readable = true;
+    blocked.policy.applied = blocked.policy.total = 16;
+    blocked.tasks = {7, 7, true};
+    Expect(EvaluateUpdateStatus(blocked) == UpdateOverallState::Partial, "Running orchestrator prevents full block");
+    blocked.usoSvc = {L"UsoSvc", ServiceStartMode::Disabled, ServiceRunState::Stopped, true};
+    Expect(EvaluateUpdateStatus(blocked) == UpdateOverallState::Disabled, "Absent optional service is supported");
+    auto incomplete = blocked;
+    incomplete.policy.applied--;
+    Expect(EvaluateUpdateStatus(incomplete) == UpdateOverallState::Partial, "A single missing policy is Partial");
+    incomplete = blocked;
+    incomplete.tasks.disabled--;
+    Expect(EvaluateUpdateStatus(incomplete) == UpdateOverallState::Partial, "Re-enabled task invalidates full block");
+    incomplete = blocked;
+    incomplete.tasks.readable = false;
+    Expect(EvaluateUpdateStatus(incomplete) == UpdateOverallState::Partial, "Unverified tasks prevent full block");
+    incomplete = blocked;
+    incomplete.waasMedicSvc = {};
+    Expect(EvaluateUpdateStatus(incomplete) == UpdateOverallState::Partial, "Inaccessible Medic is not absent");
+    incomplete = blocked;
+    incomplete.wuauserv.runState = ServiceRunState::Pending;
+    Expect(EvaluateUpdateStatus(incomplete) == UpdateOverallState::Partial, "Pending stop is not a full block");
+    incomplete = blocked;
+    incomplete.wuauserv = {L"wuauserv", ServiceStartMode::NotFound, ServiceRunState::NotFound, true};
+    Expect(EvaluateUpdateStatus(incomplete) == UpdateOverallState::Partial, "Required service must be present");
+    active.policy = {};
+    active.policy.disableUpdateAccess = true;
+    Expect(EvaluateUpdateStatus(active) == UpdateOverallState::Partial, "A manual scan block alone is Partial");
 
-    // 4. Service disabled + policy set, but service still running
-    {
-        WindowsUpdateStatus st;
-        st.wuauserv.accessible = true;
-        st.wuauserv.startMode = ServiceStartMode::Disabled;
-        st.wuauserv.runState = ServiceRunState::Running;
-        st.policy.noAutoUpdate = true;
-        Expect(EvaluateUpdateStatus(st) == UpdateOverallState::Partial,
-               "Disabled service still running should be Partial");
-    }
-
-    // 5. Default enabled state
-    {
-        WindowsUpdateStatus st;
-        st.wuauserv.accessible = true;
-        st.wuauserv.startMode = ServiceStartMode::Demand;
-        st.wuauserv.runState = ServiceRunState::Running;
-        st.policy.noAutoUpdate = false;
-        Expect(EvaluateUpdateStatus(st) == UpdateOverallState::Enabled,
-               "Default wuauserv + no policy should be Enabled");
-    }
-
-    // 6. Unknown when inaccessible and no policy
-    {
-        WindowsUpdateStatus st;
-        st.wuauserv.accessible = false;
-        st.policy.noAutoUpdate = false;
-        Expect(EvaluateUpdateStatus(st) == UpdateOverallState::Unknown,
-               "Inaccessible service + no policy should be Unknown");
-    }
-
-    // 7. Unknown when wuauserv service is not installed and no policy
-    {
-        WindowsUpdateStatus st;
-        st.wuauserv.accessible = true;
-        st.wuauserv.startMode = ServiceStartMode::NotFound;
-        st.wuauserv.runState = ServiceRunState::NotFound;
-        st.policy.noAutoUpdate = false;
-        Expect(EvaluateUpdateStatus(st) == UpdateOverallState::Unknown,
-               "NotFound service + no policy should be Unknown");
-    }
 }
 
 void TestPartitionRdpClipProcesses() {

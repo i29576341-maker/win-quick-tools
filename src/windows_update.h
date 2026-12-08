@@ -5,7 +5,7 @@
 namespace wqt {
 
 WindowsUpdateStatus QueryWindowsUpdateStatus();
-OperationResult DisableWindowsUpdate();
-OperationResult EnableWindowsUpdate();
+OperationResult DisableWindowsUpdate(WindowsUpdateStatus& after);
+OperationResult EnableWindowsUpdate(WindowsUpdateStatus& after);
 
 }  // namespace wqt

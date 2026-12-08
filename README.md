@@ -21,15 +21,19 @@ Windows 10 / 11 및 Windows Server(RDP 환경 포함)에서 자주 쓰는 두 �
 ## 주요 기능 상세
 
 ### 1. Windows 업데이트 제어 (끄기 / 복원)
-단순히 서비스만 중지하면 Windows가 자동으로 다시 켜는 문제를 줄이기 위해 아래 항목을 일괄 적용합니다.
+**업데이트 끄기**는 자동 업데이트와 설정 앱의 수동 검색을 차단하고, 기능·품질·드라이버·기타 업데이트의 검색 원본을 제한합니다. 관리자 권한이 필요합니다.
 
-| 구분 | 업데이트 끄기 | 업데이트 켜기 (복원) |
-| :--- | :--- | :--- |
-| **그룹 정책 레지스트리** (`HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate`) | `NoAutoUpdate=1`, `AUOptions=2`, `NoAutoRebootWithLoggedOnUsers=1`, `DisableWindowsUpdateAccess=1`, `DoNotConnectToWindowsUpdateInternetLocations=1` | 위 5개 정책 값만 제거 (기존 사내 WSUS 등 다른 정책은 보존) |
-| **서비스** (`wuauserv`, `UsoSvc`, `WaaSMedicSvc`) | 중지 후 시작 유형 `사용 안 함(Disabled)` 적용 (OS 보호 서비스는 안전하게 건너뜀) | 기본 시작 유형(`수동`/`자동`) 복원 및 `wuauserv` 시작 |
-| **예약 작업** (`Scheduled Start`, `UpdateOrchestrator\*`) | 비활성화 (`schtasks /Disable`) | 다시 활성화 (`schtasks /Enable`) |
+| 대상 | 차단 및 복원 동작 |
+| --- | --- |
+| 업데이트 정책 | 자동 업데이트와 수동 검색을 끄고, 공개 서버로 연결할 수 없도록 WSUS 정책과 네 가지 검색 원본 정책을 함께 적용합니다. 복원하면 기존 정책값과 사내 WSUS 주소가 돌아옵니다. |
+| 서비스 | 설치된 `wuauserv`, `UsoSvc`, `WaaSMedicSvc`의 시작 유형을 변경하고 중지를 확인합니다. 복원 시 저장한 시작 유형과 자동 시작 지연 설정을 적용합니다. |
+| 예약 작업 | 작업 스케줄러의 `WindowsUpdate`, `UpdateOrchestrator`, `WaaSMedic` 폴더에서 숨겨진 작업을 포함해 설치된 항목을 조회하고 비활성화합니다. 복원하면 원래 활성 상태로 돌아갑니다. |
 
-> 관리자 권한(UAC)으로 실행되며, 상단 배지와 하단 작업 로그에서 각 단계의 결과를 실시간으로 확인할 수 있습니다.
+정책을 다시 읽고 서비스 중지 및 시작 유형, 예약 작업 상태까지 확인해야 **꺼짐 (차단됨)**이 표시됩니다. 보호된 항목이 변경을 거부하면 **일부 차단됨**으로 표시되고 작업 로그에 항목명과 오류 코드가 남습니다. 재부팅하거나 조직 정책이 갱신된 뒤에는 **새로고침(F5)**으로 다시 확인할 수 있습니다.
+
+이미 설치를 마치고 재부팅을 기다리는 업데이트는 재부팅 때 적용될 수 있습니다. 이전 버전에서 이미 차단했고 원래 값의 기록이 없는 항목은 이전 버전의 복원 기본값을 사용합니다.
+
+Microsoft의 [Windows Update 연결 정책](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services#29-windows-update)과 [업데이트 유형별 검색 원본](https://learn.microsoft.com/en-us/windows/deployment/update/wufb-wsus)을 참고했습니다.
 
 ### 2. RDP 클립보드 (`rdpclip.exe`) 재시작
 원격 데스크톱(RDP) 사용 중 복사/붙여넣기가 갑자기 먹통이 되었을 때 즉시 복구합니다.

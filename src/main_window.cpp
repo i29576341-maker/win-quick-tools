@@ -1287,11 +1287,11 @@ DWORD WINAPI MainWindow::WorkerThreadProc(LPVOID param) {
 
     switch (taskType) {
         case WorkerTaskType::DisableWindowsUpdate:
-            payload->opResult = DisableWindowsUpdate();
+            payload->opResult = DisableWindowsUpdate(payload->wuStatus);
             payload->hasOpResult = true;
             break;
         case WorkerTaskType::EnableWindowsUpdate:
-            payload->opResult = EnableWindowsUpdate();
+            payload->opResult = EnableWindowsUpdate(payload->wuStatus);
             payload->hasOpResult = true;
             break;
         case WorkerTaskType::RestartRdpClip:
@@ -1302,7 +1302,9 @@ DWORD WINAPI MainWindow::WorkerThreadProc(LPVOID param) {
             break;
     }
 
-    payload->wuStatus = QueryWindowsUpdateStatus();
+    if (taskType == WorkerTaskType::RefreshOnly || taskType == WorkerTaskType::RestartRdpClip) {
+        payload->wuStatus = QueryWindowsUpdateStatus();
+    }
     payload->rdpStatus = QueryRdpClipStatus();
 
     if (!PostMessageW(targetHwnd, WM_APP_WORKER_DONE, 0, reinterpret_cast<LPARAM>(payload))) {
